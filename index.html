@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Campus Connect • CMRIT Institutional Portal</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg-obsidian: #07080D;
+      --bg-card: #0E111A;
+      --bg-elevated: #151A28;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+      --pastel-sky: #A8D8FF;
+      --pastel-lav: #D2B8FF;
+      --pastel-mint: #A8F0D1;
+      --pastel-peach: #FFCBA8;
+      --pastel-lemon: #FFF0A6;
+      --pastel-rose: #FFB5C8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    body {
+      background: radial-gradient(circle at 15% 10%, rgba(168, 216, 255, 0.07), transparent 38%),
+                  radial-gradient(circle at 85% 90%, rgba(210, 184, 255, 0.08), transparent 40%),
+                  var(--bg-obsidian);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animations */
+    @keyframes floatLogo {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-4px) rotate(2deg); }
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(22px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes slideCategory {
+      0% { opacity: 0; transform: translateX(18px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes cardCascade {
+      0% { opacity: 0; transform: translateY(16px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    .logo-float { animation: floatLogo 3.5s ease-in-out infinite; }
+    .hidden { display: none !important; }
+
+    /* Brand Header */
+    .brand-wrap { display: inline-flex; align-items: center; gap: 14px; }
+    .brand-title {
+      font-size: 1.45rem; font-weight: 800; letter-spacing: -0.03em;
+      background: linear-gradient(90deg, #FFFFFF 20%, #D2B8FF 65%, #A8F0D1 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .brand-sub {
+      font-size: 0.68rem; font-weight: 600; letter-spacing: 0.16em;
+      text-transform: uppercase; color: var(--text-muted); margin-top: 3px;
+    }
+
+    /* Buttons & Inputs */
+    input, select, textarea {
+      width: 100%; background: var(--bg-elevated); color: var(--text-main);
+      border: 1px solid var(--border-subtle); border-radius: 12px;
+      padding: 11px 14px; font-size: 0.92rem; outline: none; transition: 0.2s;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--pastel-lav); box-shadow: 0 0 0 3px rgba(210, 184, 255, 0.15);
+    }
+    .btn {
+      border: none; border-radius: 12px; padding: 11px 18px; font-weight: 600;
+      font-size: 0.9rem; cursor: pointer; transition: 0.22s; display: inline-flex;
+      align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--pastel-sky), var(--pastel-lav), var(--pastel-mint));
+      color: #07080D;
+    }
+    .btn-primary:hover { transform: translateY(-2px); filter: brightness(1.05); }
+    .btn-ghost {
+      background: var(--bg-elevated); color: var(--text-main); border: 1px solid var(--border-subtle);
+    }
+    .btn-ghost:hover { border-color: var(--pastel-sky); }
+    .btn-sm { padding: 7px 12px; font-size: 0.8rem; border-radius: 9px; }
+
+    /* Auth Screen */
+    #auth-screen {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .auth-card {
+      width: 100%; max-width: 440px; background: var(--bg-card);
+      border: 1px solid var(--border-subtle); border-radius: 24px; padding: 32px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.6); animation: popIn 0.5s ease;
+    }
+    .role-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: var(--bg-obsidian);
+      padding: 6px; border-radius: 14px; margin: 22px 0 18px;
+    }
+    .role-tab {
+      padding: 10px; border-radius: 10px; border: none; background: transparent;
+      color: var(--text-muted); font-weight: 600; cursor: pointer; transition: 0.2s;
+    }
+    .role-tab.active {
+      background: var(--bg-elevated); color: var(--pastel-lav);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .field-group { margin-bottom: 14px; }
+    .field-label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
+    .error-msg { color: var(--pastel-rose); font-size: 0.82rem; margin-top: 8px; }
+    .info-msg { color: var(--pastel-mint); font-size: 0.82rem; margin-top: 8px; }
+
+    /* Welcome Transition Splash */
+    #welcome-splash {
+      position: fixed; inset: 0; z-index: 999; background: var(--bg-obsidian);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; transition: opacity 0.45s ease;
+    }
+
+    /* New Announcements Modal (First Stop After Login) */
+    #announcements-modal {
+      position: fixed; inset: 0; z-index: 900; background: rgba(7, 8, 13, 0.82);
+      backdrop-filter: blur(14px); display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-box {
+      width: 100%; max-width: 720px; max-height: 85vh; overflow-y: auto;
+      background: var(--bg-card); border: 1px solid rgba(210, 184, 255, 0.25);
+      border-radius: 24px; padding: 28px; animation: popIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Top Navbar */
+    .topbar {
+      position: sticky; top: 0; z-index: 50; background: rgba(7, 8, 13, 0.85);
+      backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-subtle);
+      padding: 14px 28px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    }
+    .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill-badge {
+      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      background: var(--bg-elevated); border: 1px solid var(--border-subtle); color: var(--pastel-sky);
+    }
+
+    /* Main Workspace & Category Grid */
+    .container { max-width: 1180px; margin: 0 auto; padding: 30px 24px 70px; }
+    .section-head { margin-bottom: 24px; }
+    .section-head h2 { font-size: 1.65rem; font-weight: 700; margin-bottom: 6px; }
+    .section-head p { color: var(--text-muted); font-size: 0.94rem; }
+
+    .category-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 20px;
+    }
+    .cat-card {
+      background: var(--bg-card); border: 1px solid var(--border-subtle);
+      border-radius: 22px; padding: 24px; cursor: pointer; position: relative;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s, box-shadow 0.24s;
+      animation: cardCascade 0.4s ease backwards;
+    }
+    .cat-card:hover { transform: translateY(-4px); }
+    .cat-card[data-accent="sky"]:hover { border-color: var(--pastel-sky); box-shadow: 0 12px 30px rgba(168,216,255,0.12); }
+    .cat-card[data-accent="lav"]:hover { border-color: var(--pastel-lav); box-shadow: 0 12px 30px rgba(210,184,255,0.12); }
+    .cat-card[data-accent="mint"]:hover { border-color: var(--pastel-mint); box-shadow: 0 12px 30px rgba(168,240,209,0.12); }
+    .cat-card[data-accent="peach"]:hover { border-color: var(--pastel-peach); box-shadow: 0 12px 30px rgba(255,203,168,0.12); }
+    .cat-card[data-accent="lemon"]:hover { border-color: var(--pastel-lemon); box-shadow: 0 12px 30px rgba(255,240,166,0.12); }
+    .cat-card[data-accent="rose"]:hover { border-color: var(--pastel-rose); box-shadow: 0 12px 30px rgba(255,181,200,0.12); }
+
+    .cat-icon {
+      width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center;
+      justify-content: center; font-size: 1.25rem; margin-bottom: 16px; background: var(--bg-elevated);
+    }
+    .cat-card h3 { font-size: 1.15rem; margin-bottom: 8px; }
+    .cat-card p { color: var(--text-muted); font-size: 0.88rem; line-height: 1.5; }
+
+    /* Sub-pages */
+    #category-view { animation: slideCategory 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+    .panel {
+      background: var(--bg-card); border: 1px solid var(--border-subtle);
+      border-radius: 20px; padding: 22px; margin-bottom: 20px;
+    }
+    .panel h3 { font-size: 1.1rem; margin-bottom: 14px; color: var(--pastel-sky); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+
+    .item-card {
+      background: var(--bg-elevated); border: 1px solid var(--border-subtle);
+      border-radius: 16px; padding: 16px; margin-bottom: 12px;
+    }
+    .tag {
+      display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.75rem;
+      font-weight: 600; background: rgba(168, 216, 255, 0.14); color: var(--pastel-sky); margin-right: 6px;
+    }
+    .tag-mint { background: rgba(168, 240, 209, 0.15); color: var(--pastel-mint); }
+    .tag-peach { background: rgba(255, 203, 168, 0.15); color: var(--pastel-peach); }
+    .tag-lav { background: rgba(210, 184, 255, 0.15); color: var(--pastel-lav); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--border-subtle); }
+    th { color: var(--text-muted); font-weight: 600; }
+
+    .toggle-pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      cursor: pointer; border: 1px solid var(--border-subtle); transition: 0.2s;
+    }
+    .toggle-pill.pending { background: rgba(255, 203, 168, 0.14); color: var(--pastel-peach); }
+    .toggle-pill.done { background: rgba(168, 240, 209, 0.2); color: var(--pastel-mint); border-color: var(--pastel-mint); }
+  </style>
+</head>
+<body>
+
+  <!-- 1. AUTHENTICATION SCREEN -->
+  <section id="auth-screen">
+    <div class="auth-card">
+      <div class="brand-wrap">
+        <svg class="logo-float" width="46" height="46" viewBox="0 0 64 64" fill="none">
+          <defs>
+            <linearGradient id="ccGrad1" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#A8D8FF" />
+              <stop offset="50%" stop-color="#D2B8FF" />
+              <stop offset="100%" stop-color="#A8F0D1" />
+            </linearGradient>
+          </defs>
+          <path d="M42 12C28.7452 12 18 22.7452 18 36C18 44.8 22.74 52.49 29.8 56.66C21.1 55.6 14 48.18 14 39.2C14 29.48 21.88 21.6 31.6 21.6C35.8 21.6 39.66 23.08 42.68 25.54C42.24 21.18 42 16.52 42 12Z" stroke="url(#ccGrad1)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          <ellipse cx="33" cy="34" rx="25" ry="9" transform="rotate(-24 33 34)" stroke="url(#ccGrad1)" stroke-width="2" stroke-dasharray="4 3" />
+          <circle cx="51" cy="21" r="3" fill="#FFCBA8" />
+        </svg>
+        <div>
+          <div class="brand-title">Campus Connect</div>
+          <div class="brand-sub">CMRIT • Institutional Portal</div>
+        </div>
+      </div>
+
+      <div class="role-tabs">
+        <button class="role-tab active" id="tab-student" onclick="switchAuthRole('student')">Student Login</button>
+        <button class="role-tab" id="tab-faculty" onclick="switchAuthRole('faculty')">Faculty Login</button>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label">Institutional Mail ID</label>
+        <input type="email" id="auth-email" placeholder="Type mail ID" />
+      </div>
+
+      <!-- Student-only fields (No USN in mail ID; 1st years can enter Roll Number) -->
+      <div id="student-extra-fields">
+        <div class="grid-2">
+          <div class="field-group">
+            <label class="field-label">USN or 1st-Year Roll No.</label>
+            <input type="text" id="auth-usn" placeholder="USN / Roll Number" />
+          </div>
+          <div class="field-group">
+            <label class="field-label">Department</label>
+            <select id="auth-dept">
+              <option value="ISE">ISE</option>
+              <option value="CSE">CSE</option>
+              <option value="AIML">AIML</option>
+              <option value="ECE">ECE</option>
+              <option value="EEE">EEE</option>
+              <option value="MECH">MECH</option>
+              <option value="MBA">MBA</option>
+              <option value="MCA">MCA</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="otp-box" class="field-group hidden">
+        <label class="field-label">6-Digit OTP Verification</label>
+        <input type="text" id="auth-otp" maxlength="6" placeholder="Enter 6-digit OTP" />
+      </div>
+
+      <div style="display: flex; gap: 10px; margin-top: 16px;">
+        <button class="btn btn-ghost" style="flex:1;" onclick="requestOtp()">Send OTP</button>
+        <button class="btn btn-primary" style="flex:1.4;" onclick="completeLogin()">Enter Portal →</button>
+      </div>
+
+      <div id="auth-feedback" class="info-msg"></div>
+    </div>
+  </section>
+
+  <!-- 2. ANIMATED WELCOME TRANSITION -->
+  <div id="welcome-splash" class="hidden">
+    <svg class="logo-float" width="76" height="76" viewBox="0 0 64 64" fill="none">
+      <defs>
+        <linearGradient id="ccGrad2" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#A8D8FF" />
+          <stop offset="50%" stop-color="#D2B8FF" />
+          <stop offset="100%" stop-color="#A8F0D1" />
+        </linearGradient>
+      </defs>
+      <path d="M42 12C28.7452 12 18 22.7452 18 36C18 44.8 22.74 52.49 29.8 56.66C21.1 55.6 14 48.18 14 39.2C14 29.48 21.88 21.6 31.6 21.6C35.8 21.6 39.66 23.08 42.68 25.54C42.24 21.18 42 16.52 42 12Z" stroke="url(#ccGrad2)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+      <ellipse cx="33" cy="34" rx="25" ry="9" transform="rotate(-24 33 34)" stroke="url(#ccGrad2)" stroke-width="2" stroke-dasharray="4 3" />
+      <circle cx="51" cy="21" r="3" fill="#FFCBA8" />
+    </svg>
+    <div class="brand-title" style="font-size: 1.9rem;">Campus Connect</div>
+    <div class="brand-sub">Loading CMRIT Workspace...</div>
+  </div>
+
+  <!-- 3. MANDATORY POST-LOGIN NEW ANNOUNCEMENTS MODAL -->
+  <div id="announcements-modal" class="hidden">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <div>
+          <span class="tag tag-lav">Live Campus Feed</span>
+          <h2 style="font-size:1.45rem; margin-top:6px;">New Announcements & Events</h2>
+        </div>
+        <button class="btn btn-primary" onclick="closeAnnouncementsModal()">Continue to Home →</button>
+      </div>
+      <div id="modal-announcements-list"></div>
+    </div>
+  </div>
+
+  <!-- 4. MAIN PORTAL SHELL -->
+  <div id="app-shell" class="hidden">
+    <header class="topbar">
+      <div class="brand-wrap" style="cursor:pointer;" onclick="goHome()">
+        <svg class="logo-float" width="38" height="38" viewBox="0 0 64 64" fill="none">
+          <defs>
+            <linearGradient id="ccGrad3" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#A8D8FF" />
+              <stop offset="50%" stop-color="#D2B8FF" />
+              <stop offset="100%" stop-color="#A8F0D1" />
+            </linearGradient>
+          </defs>
+          <path d="M42 12C28.7452 12 18 22.7452 18 36C18 44.8 22.74 52.49 29.8 56.66C21.1 55.6 14 48.18 14 39.2C14 29.48 21.88 21.6 31.6 21.6C35.8 21.6 39.66 23.08 42.68 25.54C42.24 21.18 42 16.52 42 12Z" stroke="url(#ccGrad3)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+          <ellipse cx="33" cy="34" rx="25" ry="9" transform="rotate(-24 33 34)" stroke="url(#ccGrad3)" stroke-width="2" stroke-dasharray="4 3" />
+          <circle cx="51" cy="21" r="3" fill="#FFCBA8" />
+        </svg>
+        <div>
+          <div class="brand-title" style="font-size:1.2rem;">Campus Connect</div>
+          <div class="brand-sub" id="nav-role-subtitle">CMRIT • Portal</div>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <span class="pill-badge" id="nav-user-pill"></span>
+        <button class="btn btn-ghost btn-sm" onclick="openAnnouncementsModal()">🔔 New Announcements</button>
+        <button class="btn btn-ghost btn-sm" onclick="logout()">Logout</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- HOME CATEGORY GRID -->
+      <section id="home-grid-view">
+        <div class="section-head">
+          <h2 id="home-heading">Campus Home</h2>
+          <p id="home-subheading">Select a category box below to explore or manage campus workflows.</p>
+        </div>
+        <div class="category-grid" id="category-boxes"></div>
+      </section>
+
+      <!-- ACTIVE CATEGORY WORKSPACE -->
+      <section id="category-view" class="hidden">
+        <div style="margin-bottom: 18px;">
+          <button class="btn btn-ghost btn-sm" onclick="goHome()">← Back to Home</button>
+        </div>
+        <div id="category-content"></div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /* Paste your Project URL and publishable (or anon) key. Never paste the secret / service_role key here. */
+    const SUPABASE_URL = "https://uiaxuatridipejgczhyz.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_Li0Xr4cfqtxPOlSSA4SeIw_rx0t6gjE";
+    const sb = (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    let authRole = "student";
+    let currentUser = null;
+    let db = emptyState();
+
+    function emptyState() {
+      return { profiles: [], announcements: [], teams: [], resources: [], vtuExams: [], assignments: [],
+        submissions: [], marksRecords: [], facultySchedules: [], exchangeItems: [] };
+    }
+
+    const toProfile = p => ({ id: p.id, email: p.email, role: p.role, usnOrRoll: p.usn || "",
+      department: p.department || "", clubStatus: p.club_status, verified: p.usn_verified });
+
+    async function rows(table, order) {
+      let q = sb.from(table).select("*");
+      if (order) q = q.order(order);
+      const { data, error } = await q;
+      if (error) throw error;
+      return data;
+    }
+
+    // Loads everything this user is allowed to see (the database filters it).
+    async function loadState() {
+      const [p, an, tm, rs, ex, as, su, mk, fs, it] = await Promise.all([
+        rows("profiles"), rows("announcements", "id"), rows("teams", "id"), rows("resources", "id"),
+        rows("vtu_exams", "id"), rows("assignments", "created_at"), rows("submissions"),
+        rows("marks_records"), rows("faculty_schedules"), rows("exchange_items", "id")]);
+      db = {
+        profiles: p.map(toProfile),
+        announcements: an.map(a => ({ ...a, time: a.event_time, desc: a.description, registerUrl: a.register_url })),
+        teams: tm.map(t => ({ ...t, postedBy: t.posted_by })),
+        resources: rs,
+        vtuExams: ex.map(e => ({ ...e, date: e.exam_date })),
+        assignments: as.map(a => ({ ...a, classSec: a.class_sec, dueDate: a.due_date })),
+        submissions: su.map(s => ({ assignmentId: s.assignment_id, usnOrRoll: s.usn, softCopyUrl: s.soft_copy_url,
+          softCopyDate: s.soft_copy_at ? new Date(s.soft_copy_at).toLocaleString() : "",
+          hardCopySubmitted: s.hard_copy, hardCopyDate: s.hard_copy_at || "", marks: s.marks ?? "" })),
+        marksRecords: mk.map(m => ({ ...m, usnOrRoll: m.usn })),
+        facultySchedules: fs,
+        exchangeItems: it
+      };
+      const me = db.profiles.find(x => x.id === currentUser.id);
+      if (me) currentUser = me;
+    }
+
+    // Run one write, show any error, then reload and redraw.
+    async function save(query, view) {
+      const { error } = await query;
+      if (error) { alert(error.message); return false; }
+      try { await loadState(); } catch (e) { alert(e.message); return false; }
+      if (view) openCategory(view);
+      return true;
+    }
+
+    function esc(str) {
+      return String(str ?? "").replace(/[&<>"']/g, m => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      }[m]));
+    }
+
+    /* =========================================================================
+       1. ROLE-LOCKED AUTHENTICATION (@cmrit.ac.in)
+    ========================================================================= */
+    const isWebLink = u => /^https?:\/\//i.test(u);
+
+    function switchAuthRole(role) {
+      authRole = role;
+      document.getElementById("tab-student").classList.toggle("active", role === "student");
+      document.getElementById("tab-faculty").classList.toggle("active", role === "faculty");
+      document.getElementById("student-extra-fields").classList.toggle("hidden", role !== "student");
+      document.getElementById("auth-feedback").textContent = "";
+    }
+
+    function showAuth(message, ok) {
+      const fb = document.getElementById("auth-feedback");
+      fb.className = ok ? "info-msg" : "error-msg";
+      fb.textContent = message;
+    }
+
+    async function requestOtp() {
+      const email = document.getElementById("auth-email").value.trim().toLowerCase();
+      if (!email.endsWith("@cmrit.ac.in")) return showAuth("Please enter a valid @cmrit.ac.in mail ID.");
+      if (!sb) return showAuth("Backend not configured: add your Supabase URL and key in the code.");
+      const { error } = await sb.auth.signInWithOtp({ email });
+      if (error) return showAuth(error.message);
+      document.getElementById("otp-box").classList.remove("hidden");
+      showAuth("6-digit OTP sent to your @cmrit.ac.in inbox.", true);
+    }
+
+    async function completeLogin() {
+      const email = document.getElementById("auth-email").value.trim().toLowerCase();
+      const token = document.getElementById("auth-otp").value.trim();
+      const usn = document.getElementById("auth-usn").value.trim().toUpperCase();
+      const dept = document.getElementById("auth-dept").value;
+      if (!sb) return showAuth("Backend not configured: add your Supabase URL and key in the code.");
+
+      // A session may already exist (page refresh, or a retry after a bad USN).
+      let { data: { session } } = await sb.auth.getSession();
+      if (!session || (email && session.user.email !== email)) {
+        if (!email || !token) return showAuth("Enter your mail ID, press Send OTP, then type the code.");
+        const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+        if (error) return showAuth(error.message);
+      }
+      await enterPortal(usn, dept, authRole);
+    }
+
+    async function enterPortal(usn, dept, wantedRole) {
+      const { data, error } = await sb.rpc("ensure_profile", { p_usn: usn || null, p_department: dept || null });
+      if (error) return showAuth(error.code === "23505" ? "That USN is already registered. Contact faculty." : error.message);
+      if (wantedRole && data.role !== wantedRole) {
+        await sb.auth.signOut();
+        return showAuth(`This mail ID is registered as ${data.role}. Use the ${data.role} tab and request a new OTP.`);
+      }
+      if (data.role === "student" && !data.usn) return showAuth("Please enter your VTU USN or 1st-Year Roll Number.");
+      currentUser = toProfile(data);
+      try { await loadState(); } catch (e) { return showAuth(e.message); }
+
+      document.getElementById("auth-screen").classList.add("hidden");
+      const splash = document.getElementById("welcome-splash");
+      splash.classList.remove("hidden");
+      setTimeout(() => {
+        splash.classList.add("hidden");
+        document.getElementById("app-shell").classList.remove("hidden");
+        setupPortalHeader();
+        renderHomeBoxes();
+        openAnnouncementsModal();
+      }, 900);
+    }
+
+    async function logout() {
+      if (sb) await sb.auth.signOut();
+      location.reload();
+    }
+
+    function setupPortalHeader() {
+      document.getElementById("nav-role-subtitle").textContent =
+        currentUser.role === "faculty" ? "CMRIT • Faculty Portal" : "CMRIT • Student Portal";
+      document.getElementById("nav-user-pill").textContent =
+        currentUser.role === "student"
+          ? `${currentUser.usnOrRoll} • ${currentUser.department}`
+          : `${currentUser.email}`;
+    }
+
+    /* =========================================================================
+       2. POST-LOGIN NEW ANNOUNCEMENTS MODAL
+    ========================================================================= */
+    function openAnnouncementsModal() {
+      const list = document.getElementById("modal-announcements-list");
+      if (!db.announcements.length) {
+        list.innerHTML = `<div class="item-card"><p style="color:var(--text-muted);">No new announcements posted yet. Click "Continue to Home →" to open your dashboard.</p></div>`;
+      } else {
+        list.innerHTML = db.announcements.slice().reverse().map(a => `
+          <div class="item-card">
+            <span class="tag">${esc(a.category)}</span>
+            <span class="tag tag-mint">${esc(a.venue || "CMRIT Campus")}</span>
+            <span class="tag tag-peach">${esc(a.time || "TBA")}</span>
+            <h4 style="margin:10px 0 6px; font-size:1.05rem;">${esc(a.title)}</h4>
+            <p style="color:var(--text-muted); font-size:0.88rem; margin-bottom:10px;">${esc(a.desc)}</p>
+            ${a.registerUrl ? `<a href="${esc(a.registerUrl)}" target="_blank" class="btn btn-primary btn-sm">Register / Open Link ↗</a>` : ""}
+          </div>
+        `).join("");
+      }
+      document.getElementById("announcements-modal").classList.remove("hidden");
+    }
+
+    function closeAnnouncementsModal() {
+      document.getElementById("announcements-modal").classList.add("hidden");
+      goHome();
+    }
+
+    /* =========================================================================
+       3. HOME CATEGORY BOXES (6 FOR STUDENTS, 5 FOR FACULTY)
+    ========================================================================= */
+    const studentBoxes = [
+      { id: "s-announcements", accent: "sky", icon: "📢", title: "1. Announcements & Events", desc: "College circulars, club events, hackathons, inter-college fests, posters, venues, and registration links." },
+      { id: "s-teams", accent: "lav", icon: "🤝", title: "2. Find Team Members", desc: "Recruit teammates for hackathons, projects, volunteers, or club hiring filtered by required skills." },
+      { id: "s-library", accent: "mint", icon: "📚", title: "3. VTU Study Library & Resources", desc: "Subject notes, VTU PYQs, lab manuals, VTU exam timetable, and essential academic portals." },
+      { id: "s-academics", accent: "peach", icon: "📊", title: "4. Attendance, Marks & Assignments", desc: "85%/75% safe-bunk calculator, College ERP link, CIE marks, exam portions, and assignment uploads." },
+      { id: "s-navigation", accent: "lemon", icon: "🧭", title: "5. Campus Navigation & Faculty", desc: "Daily timetable, block & lab locator, and faculty cabin & institutional mail directory." },
+      { id: "s-exchange", accent: "rose", icon: "🎒", title: "6. Lost & Found + Book Giveaway", desc: "Report or claim lost campus items and browse free VTU textbooks & study notes." }
+    ];
+
+    const facultyBoxes = [
+      { id: "f-announcements", accent: "sky", icon: "📣", title: "1. Publish Announcements & Club Approvals", desc: "Post college notices/events with posters & links, and approve or revoke Student Club Heads." },
+      { id: "f-resources", accent: "mint", icon: "📘", title: "2. Academic Resources & VTU Timetable", desc: "Upload Faculty-Verified notes, PYQs, CIE syllabus portions, and VTU exam schedule entries." },
+      { id: "f-assignments", accent: "peach", icon: "✅", title: "3. Assignments & Hard-Copy Roster", desc: "Check soft-copy uploads, mark hard-copy submissions with date stamp, and record marks." },
+      { id: "f-marks", accent: "lav", icon: "🎓", title: "4. Marks, Grades & Attendance", desc: "Select class & subject to record CIE/Lab marks, calculate grades, and view student attendance." },
+      { id: "f-schedule", accent: "lemon", icon: "🏛️", title: "5. Faculty Schedule & Cabin Info", desc: "Manage teaching periods, lab slots, and cabin counseling hours synced to Campus Navigation." }
+    ];
+
+    function renderHomeBoxes() {
+      const boxes = currentUser.role === "faculty" ? facultyBoxes : studentBoxes;
+      document.getElementById("home-heading").textContent =
+        currentUser.role === "faculty" ? "Faculty Workspace" : "Student Home";
+      document.getElementById("category-boxes").innerHTML = boxes.map((b, i) => `
+        <div class="cat-card" data-accent="${b.accent}" style="animation-delay:${i * 50}ms" onclick="openCategory('${b.id}')">
+          <div class="cat-icon">${b.icon}</div>
+          <h3>${b.title}</h3>
+          <p>${b.desc}</p>
+        </div>
+      `).join("");
+    }
+
+    function goHome() {
+      if (sb && currentUser) loadState().catch(e => console.error(e));
+      document.getElementById("category-view").classList.add("hidden");
+      document.getElementById("home-grid-view").classList.remove("hidden");
+      renderHomeBoxes();
+    }
+
+    function openCategory(id) {
+      document.getElementById("home-grid-view").classList.add("hidden");
+      const view = document.getElementById("category-view");
+      view.classList.remove("hidden");
+      const container = document.getElementById("category-content");
+
+      const handlers = {
+        "s-announcements": renderStudentAnnouncements,
+        "s-teams": renderStudentTeams,
+        "s-library": renderStudentLibrary,
+        "s-academics": renderStudentAcademics,
+        "s-navigation": renderStudentNavigation,
+        "s-exchange": renderStudentExchange,
+        "f-announcements": renderFacultyAnnouncements,
+        "f-resources": renderFacultyResources,
+        "f-assignments": renderFacultyAssignments,
+        "f-marks": renderFacultyMarks,
+        "f-schedule": renderFacultySchedule
+      };
+      handlers[id](container);
+    }
+
+    /* =========================================================================
+       STUDENT PORTAL VIEWS
+    ========================================================================= */
+    function renderStudentAnnouncements(el) {
+      const canPost = currentUser.clubStatus === "approved";
+      el.innerHTML = `
+        <div class="section-head"><h2>Announcements & Events</h2><p>Official circulars, hackathons, club events, and inter-college competitions.</p></div>
+        <div class="panel">
+          ${canPost ? `
+            <h3>Post Approved Club Event</h3>
+            <div class="grid-2">
+              <input id="sa-title" placeholder="Event / Hackathon Title" />
+              <select id="sa-cat"><option>Club Event</option><option>Hackathon</option><option>Inter-College Fest</option><option>Competition</option></select>
+              <input id="sa-venue" placeholder="Place / Venue (e.g., D Block)" />
+              <input id="sa-time" placeholder="Date & Time" />
+              <input id="sa-poster" placeholder="Poster Image URL (optional)" />
+              <input id="sa-link" placeholder="Registration Link (https://...)" />
+            </div>
+            <textarea id="sa-desc" rows="2" placeholder="Event details..." style="margin-top:12px;"></textarea>
+            <button class="btn btn-primary" style="margin-top:12px;" onclick="addAnnouncement('sa')">Publish Event</button>
+          ` : `
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+              <p style="color:var(--text-muted);">Only Faculty and Faculty-Approved Club Heads can publish official announcements.</p>
+              <button class="btn btn-ghost btn-sm" onclick="requestClubAccess()">
+                ${currentUser.clubStatus === "pending" ? "Club Head Request Pending..." : "Request Club Head Access"}
+              </button>
+            </div>
+          `}
+        </div>
+        ${db.announcements.slice().reverse().map(a => `
+          <div class="item-card">
+            <span class="tag">${esc(a.category)}</span>
+            <span class="tag tag-mint">${esc(a.venue)}</span>
+            <span class="tag tag-peach">${esc(a.time)}</span>
+            <h4 style="margin:10px 0 6px;">${esc(a.title)}</h4>
+            <p style="color:var(--text-muted); font-size:0.88rem; margin-bottom:10px;">${esc(a.desc)}</p>
+            ${a.registerUrl ? `<a href="${esc(a.registerUrl)}" target="_blank" class="btn btn-primary btn-sm">Register Now ↗</a>` : ""}
+          </div>
+        `).join("") || `<div class="panel"><p style="color:var(--text-muted);">No announcements published yet.</p></div>`}
+      `;
+    }
+
+    async function requestClubAccess() {
+      await save(sb.rpc("request_club_access"), "s-announcements");
+    }
+
+    function renderStudentTeams(el) {
+      el.innerHTML = `
+        <div class="section-head"><h2>Find Team Members</h2><p>Announce or join hackathon teams, project groups, volunteers, and club hiring.</p></div>
+        <div class="panel">
+          <h3>Post Team / Volunteer Requirement</h3>
+          <div class="grid-3">
+            <input id="tm-title" placeholder="Project / Hackathon / Club Role" />
+            <input id="tm-skills" placeholder="Skills Needed (e.g., React, ML, UI/UX)" />
+            <input id="tm-link" placeholder="Registration / Contact Link" />
+          </div>
+          <button class="btn btn-primary" style="margin-top:12px;" onclick="addTeamPost()">Post Requirement</button>
+        </div>
+        ${db.teams.slice().reverse().map(t => `
+          <div class="item-card">
+            <span class="tag tag-lav">${esc(t.skills)}</span>
+            <h4 style="margin:8px 0 6px;">${esc(t.title)}</h4>
+            <p style="color:var(--text-muted); font-size:0.82rem; margin-bottom:10px;">Posted by: ${esc(t.postedBy)}</p>
+            ${t.link ? `<a href="${esc(t.link)}" target="_blank" class="btn btn-primary btn-sm">Apply / Connect ↗</a>` : ""}
+          </div>
+        `).join("") || `<div class="panel"><p style="color:var(--text-muted);">No teammate requests posted yet.</p></div>`}
+      `;
+    }
+
+    async function addTeamPost() {
+      const title = document.getElementById("tm-title").value.trim();
+      const skills = document.getElementById("tm-skills").value.trim();
+      const link = document.getElementById("tm-link").value.trim();
+      if (!title) return;
+      if (link && !isWebLink(link)) return alert("Links must start with http:// or https://");
+      await save(sb.from("teams").insert({ title, skills: skills || "Open to all", link }), "s-teams");
+    }
+
+    function renderStudentLibrary(el) {
+      el.innerHTML = `
+        <div class="section-head"><h2>VTU Study Library & Resources</h2><p>Subject notes, PYQs, VTU exam timetable, and essential academic links.</p></div>
+        <div class="panel">
+          <h3>Essential VTU & Academic Portals</h3>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <a href="https://results.vtu.ac.in" target="_blank" class="btn btn-ghost btn-sm">VTU Results ↗</a>
+            <a href="https://vtu.ac.in/en/b-e-scheme-syllabus/" target="_blank" class="btn btn-ghost btn-sm">VTU Scheme & Syllabus ↗</a>
+            <a href="https://nptel.ac.in" target="_blank" class="btn btn-ghost btn-sm">NPTEL Courses ↗</a>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>VTU Exam Timetable</h3>
+          <table>
+            <thead><tr><th>Semester</th><th>Subject Code & Title</th><th>Date & Session</th></tr></thead>
+            <tbody>
+              ${db.vtuExams.map(e => `<tr><td>${esc(e.sem)}</td><td>${esc(e.subject)}</td><td>${esc(e.date)}</td></tr>`).join("") || `<tr><td colspan="3" style="color:var(--text-muted);">No VTU exam dates added yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h3>Subject Notes, PYQs & Exam Portions</h3>
+          ${db.resources.slice().reverse().map(r => `
+            <div class="item-card">
+              <span class="tag tag-mint">✓ Faculty Verified</span>
+              <span class="tag">${esc(r.type)}</span>
+              <h4 style="margin:8px 0 4px;">${esc(r.subject)} — ${esc(r.title)}</h4>
+              <p style="color:var(--text-muted); font-size:0.86rem; margin-bottom:8px;">${esc(r.notes)}</p>
+              ${r.link ? `<a href="${esc(r.link)}" target="_blank" class="btn btn-primary btn-sm">Open Resource ↗</a>` : ""}
+            </div>
+          `).join("") || `<p style="color:var(--text-muted);">No faculty resources uploaded yet.</p>`}
+        </div>
+      `;
+    }
+
+    function renderStudentAcademics(el) {
+      const myMarks = db.marksRecords.filter(m => m.usnOrRoll === currentUser.usnOrRoll);
+      el.innerHTML = `
+        <div class="section-head"><h2>Attendance, Marks & Assignments</h2><p>Track attendance standing, ERP, CIE marks, and assignment submissions.</p></div>
+        <div class="grid-2">
+          <div class="panel">
+            <h3>Attendance Safe-Bunk Calculator</h3>
+            <div class="grid-2">
+              <input type="number" id="att-held" placeholder="Classes Held" oninput="calcAttendance()" />
+              <input type="number" id="att-attended" placeholder="Classes Attended" oninput="calcAttendance()" />
+            </div>
+            <p id="att-output" style="margin-top:12px; color:var(--pastel-mint); font-weight:600;">Enter classes held and attended.</p>
+            <a href="https://erp.cmrit.ac.in" target="_blank" class="btn btn-ghost btn-sm" style="margin-top:12px;">Open College ERP ↗</a>
+          </div>
+          <div class="panel">
+            <h3>CIE & Semester Marks</h3>
+            ${myMarks.length ? myMarks.map(m => `
+              <div class="item-card">
+                <strong>${esc(m.subject)}</strong> • Attendance: <span class="tag">${esc(m.attendance)}%</span>
+                <p style="margin-top:6px; font-size:0.86rem; color:var(--text-muted);">
+                  CIE-1: ${esc(m.cie1)} | CIE-2: ${esc(m.cie2)} | CIE-3: ${esc(m.cie3)} | Total: <strong style="color:var(--pastel-mint);">${Number(m.cie1||0)+Number(m.cie2||0)+Number(m.cie3||0)}</strong>
+                </p>
+              </div>
+            `).join("") : `<p style="color:var(--text-muted);">${currentUser.verified ? `No CIE marks published for ${esc(currentUser.usnOrRoll)} yet.` : "Your USN is awaiting faculty verification. Marks will appear after that."}</p>`}
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>My Assignments (Soft-Copy & Hard-Copy Status)</h3>
+          ${db.assignments.map(a => {
+            const sub = db.submissions.find(s => s.assignmentId === a.id && s.usnOrRoll === currentUser.usnOrRoll);
+            return `
+              <div class="item-card">
+                <span class="tag tag-peach">Due: ${esc(a.dueDate)}</span>
+                <span class="tag">${esc(a.mode)}</span>
+                ${sub?.hardCopySubmitted ? `<span class="tag tag-mint">✓ Hard-Copy Verified (${esc(sub.hardCopyDate)})</span>` : `<span class="tag tag-peach">Hard-Copy Pending</span>`}
+                ${sub?.marks !== undefined && sub?.marks !== "" ? `<span class="tag tag-lav">Marks: ${esc(sub.marks)}</span>` : ""}
+                <h4 style="margin:8px 0 6px;">${esc(a.subject)} — ${esc(a.title)}</h4>
+                <div style="display:flex; gap:8px; margin-top:8px;">
+                  <input id="sub-link-${a.id}" placeholder="Paste Soft-Copy Drive / GitHub Link" value="${esc(sub?.softCopyUrl || "")}" />
+                  <button class="btn btn-primary btn-sm" onclick="submitSoftCopy('${a.id}')">Submit Soft-Copy</button>
+                </div>
+                ${sub?.softCopyDate ? `<p style="font-size:0.78rem; color:var(--pastel-sky); margin-top:6px;">Soft-Copy Submitted: ${esc(sub.softCopyDate)}</p>` : ""}
+              </div>
+            `;
+          }).join("") || `<p style="color:var(--text-muted);">No assignments assigned yet.</p>`}
+        </div>
+      `;
+    }
+
+    function calcAttendance() {
+      const held = Number(document.getElementById("att-held").value);
+      const att = Number(document.getElementById("att-attended").value);
+      const out = document.getElementById("att-output");
+      if (!held || att > held) { out.textContent = "Enter valid class counts."; return; }
+      const pct = ((att / held) * 100).toFixed(1);
+      const safeBunk75 = Math.floor((att / 0.75) - held);
+      out.textContent = `Current: ${pct}% • ${safeBunk75 >= 0 ? `Can miss ${safeBunk75} classes (75% min)` : `Attend next ${Math.ceil((0.75*held - att)/0.25)} classes for 75%`}`;
+    }
+
+    async function submitSoftCopy(assignmentId) {
+      const url = document.getElementById(`sub-link-${assignmentId}`).value.trim();
+      if (!url) return;
+      await save(sb.rpc("submit_soft_copy", { p_assignment: assignmentId, p_url: url }), "s-academics");
+    }
+
+    function renderStudentNavigation(el) {
+      el.innerHTML = `
+        <div class="section-head"><h2>Campus Navigation & Faculty Directory</h2><p>Block/lab locations and faculty cabin & contact directory.</p></div>
+        <div class="grid-2">
+          <div class="panel">
+            <h3>CMRIT Block & Lab Guide</h3>
+            <div class="item-card"><strong>Main Block:</strong> Administrative Office, Principal Cabin, Central Library, Seminar Hall 1.</div>
+            <div class="item-card"><strong>D Block (CV Series):</strong> ISE / CSE / AIML Classrooms (CV 301–306), Programming & Project Labs.</div>
+            <div class="item-card"><strong>Basic Sciences & Mechanical Block:</strong> 1st-Year Classrooms, Physics/Chemistry Labs, Workshops.</div>
+          </div>
+          <div class="panel">
+            <h3>Faculty Cabin & Schedule Directory</h3>
+            ${db.facultySchedules.map(f => `
+              <div class="item-card">
+                <span class="tag tag-mint">Cabin: ${esc(f.cabin)}</span>
+                <span class="tag">${esc(f.subject)}</span>
+                <p style="margin-top:8px; font-weight:600;">${esc(f.email)}</p>
+                <p style="color:var(--text-muted); font-size:0.85rem; margin-top:4px;">${esc(f.schedule)}</p>
+              </div>
+            `).join("") || `<p style="color:var(--text-muted);">Faculty cabin schedules will appear here once published.</p>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStudentExchange(el) {
+      el.innerHTML = `
+        <div class="section-head"><h2>Lost & Found + Book Giveaway</h2><p>Report lost/found campus items or list free VTU books & notes.</p></div>
+        <div class="panel">
+          <h3>Post Item</h3>
+          <div class="grid-3">
+            <select id="ex-type"><option>Lost Item</option><option>Found Item</option><option>Book Giveaway</option></select>
+            <input id="ex-title" placeholder="Item / Book Title" />
+            <input id="ex-loc" placeholder="Block / Pickup Location" />
+          </div>
+          <button class="btn btn-primary" style="margin-top:12px;" onclick="addExchangeItem()">Post Listing</button>
+        </div>
+        ${db.exchangeItems.slice().reverse().map(x => `
+          <div class="item-card">
+            <span class="tag tag-rose">${esc(x.type)}</span>
+            <span class="tag">${esc(x.loc)}</span>
+            <h4 style="margin:8px 0 4px;">${esc(x.title)}</h4>
+            <p style="color:var(--text-muted); font-size:0.82rem;">Contact: ${esc(x.contact)}</p>
+          </div>
+        `).join("") || `<div class="panel"><p style="color:var(--text-muted);">No items listed yet.</p></div>`}
+      `;
+    }
+
+    async function addExchangeItem() {
+      const type = document.getElementById("ex-type").value;
+      const title = document.getElementById("ex-title").value.trim();
+      const loc = document.getElementById("ex-loc").value.trim();
+      if (!title) return;
+      await save(sb.from("exchange_items").insert({ type, title, loc: loc || "Campus" }), "s-exchange");
+    }
+
+    /* =========================================================================
+       FACULTY PORTAL VIEWS
+    ========================================================================= */
+    function renderFacultyAnnouncements(el) {
+      const studentUsers = db.profiles.filter(p => p.role === "student");
+      el.innerHTML = `
+        <div class="section-head"><h2>Publish Announcements & Club Approvals</h2><p>Broadcast official college circulars and manage student Club Head permissions.</p></div>
+        <div class="panel">
+          <h3>Publish Official Announcement</h3>
+          <div class="grid-2">
+            <input id="fa-title" placeholder="Announcement / Event Title" />
+            <select id="fa-cat"><option>College Circular</option><option>Hackathon</option><option>Club Event</option><option>Exam Notice</option></select>
+            <input id="fa-venue" placeholder="Place / Venue" />
+            <input id="fa-time" placeholder="Date & Time" />
+            <input id="fa-poster" placeholder="Poster URL (optional)" />
+            <input id="fa-link" placeholder="Registration Link (optional)" />
+          </div>
+          <textarea id="fa-desc" rows="2" placeholder="Details..." style="margin-top:12px;"></textarea>
+          <button class="btn btn-primary" style="margin-top:12px;" onclick="addAnnouncement('fa')">Publish Announcement</button>
+        </div>
+        <div class="panel">
+          <h3>Student Club Head Approvals</h3>
+          <table>
+            <thead><tr><th>Student USN / Roll</th><th>Mail ID</th><th>Club status</th><th>Club Head</th><th>USN check</th></tr></thead>
+            <tbody>
+              ${studentUsers.map(s => `
+                <tr>
+                  <td>${esc(s.usnOrRoll)}</td>
+                  <td>${esc(s.email)}</td>
+                  <td>${esc(s.clubStatus)}</td>
+                  <td>
+                    <button class="btn btn-primary btn-sm" onclick="toggleClubApproval('${s.id}')">
+                      ${s.clubStatus === "approved" ? "Revoke" : "Approve Club Head"}
+                    </button>
+                  </td>
+                  <td>
+                    <button class="btn btn-ghost btn-sm" onclick="toggleUsnVerified('${s.id}')">
+                      ${s.verified ? "✓ Verified" : "Verify USN"}
+                    </button>
+                  </td>
+                </tr>
+              `).join("") || `<tr><td colspan="5" style="color:var(--text-muted);">No registered students yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function addAnnouncement(prefix) {
+      const val = k => document.getElementById(`${prefix}-${k}`).value.trim();
+      if (!val("title")) return;
+      if ([val("poster"), val("link")].some(u => u && !isWebLink(u))) return alert("Links must start with http:// or https://");
+      await save(sb.from("announcements").insert({
+        title: val("title"), category: val("cat"), venue: val("venue"), event_time: val("time"),
+        poster_url: val("poster"), register_url: val("link"), description: val("desc")
+      }), prefix === "fa" ? "f-announcements" : "s-announcements");
+    }
+
+    async function toggleClubApproval(id) {
+      const st = db.profiles.find(p => p.id === id);
+      if (!st) return;
+      await save(sb.from("profiles").update({ club_status: st.clubStatus === "approved" ? "none" : "approved" }).eq("id", id), "f-announcements");
+    }
+
+    async function toggleUsnVerified(id) {
+      const st = db.profiles.find(p => p.id === id);
+      if (!st || !st.usnOrRoll) return;
+      if (!st.verified && !confirm(`Confirm that ${st.email} is really ${st.usnOrRoll}? This shows them that USN's marks.`)) return;
+      await save(sb.from("profiles").update({ usn_verified: !st.verified }).eq("id", id), "f-announcements");
+    }
+
+    function renderFacultyResources(el) {
+      el.innerHTML = `
+        <div class="section-head"><h2>Academic Resources & VTU Timetable</h2><p>Publish verified subject notes, CIE exam portions, and VTU exam dates.</p></div>
+        <div class="grid-2">
+          <div class="panel">
+            <h3>Upload Verified Study Material / Portions</h3>
+            <div class="field-group"><input id="fr-sub" placeholder="Subject Code & Name" /></div>
+            <div class="field-group"><input id="fr-title" placeholder="Module / PYQ / Exam Portion Title" /></div>
+            <div class="field-group"><select id="fr-type"><option>Module Notes</option><option>VTU PYQs</option><option>CIE Exam Portions</option><option>Lab Manual</option></select></div>
+            <div class="field-group"><input id="fr-link" placeholder="Drive / PDF Link" /></div>
+            <div class="field-group"><textarea id="fr-notes" rows="2" placeholder="Syllabus / instructions..."></textarea></div>
+            <button class="btn btn-primary" onclick="addFacultyResource()">Publish Material</button>
+          </div>
+          <div class="panel">
+            <h3>Add VTU Exam Timetable Row</h3>
+            <div class="field-group"><input id="fe-sem" placeholder="Semester (e.g., Sem 5)" /></div>
+            <div class="field-group"><input id="fe-sub" placeholder="Subject Code & Title" /></div>
+            <div class="field-group"><input id="fe-date" placeholder="Exam Date & Session" /></div>
+            <button class="btn btn-primary" onclick="addVtuExam()">Add Exam Slot</button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function addFacultyResource() {
+      const val = k => document.getElementById(`fr-${k}`).value.trim();
+      if (!val("sub") || !val("title")) return;
+      if (val("link") && !isWebLink(val("link"))) return alert("Links must start with http:// or https://");
+      await save(sb.from("resources").insert({ subject: val("sub"), title: val("title"), type: val("type"),
+        link: val("link"), notes: val("notes") }), "f-resources");
+    }
+
+    async function addVtuExam() {
+      const sem = document.getElementById("fe-sem").value.trim();
+      const subject = document.getElementById("fe-sub").value.trim();
+      const exam_date = document.getElementById("fe-date").value.trim();
+      if (!sem || !subject) return;
+      await save(sb.from("vtu_exams").insert({ sem, subject, exam_date }), "f-resources");
+    }
+
+    /* FACULTY HARD-COPY & SOFT-COPY ASSIGNMENT ROSTER TRACKER */
+    function renderFacultyAssignments(el) {
+      const selectedId = window._activeAssignId || (db.assignments[0]?.id || "");
+      const students = db.profiles.filter(p => p.role === "student");
+
+      el.innerHTML = `
+        <div class="section-head"><h2>Assignments & Hard-Copy Roster Tracker</h2><p>Check soft-copy uploads, mark hard-copy submissions with date stamp, and record marks.</p></div>
+        <div class="panel">
+          <h3>Create New Assignment</h3>
+          <div class="grid-3">
+            <input id="as-class" placeholder="Class / Sem / Sec (e.g., ISE 5A)" />
+            <input id="as-sub" placeholder="Subject" />
+            <input id="as-title" placeholder="Assignment Title" />
+            <input id="as-due" placeholder="Due Date" />
+            <select id="as-mode"><option>Both (Soft + Hard Copy)</option><option>Hard-Copy Only</option><option>Soft-Copy Only</option></select>
+            <button class="btn btn-primary" onclick="createAssignment()">+ Create Assignment</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
+            <h3>Student Submission Roster</h3>
+            <select style="max-width:340px;" onchange="window._activeAssignId=this.value; openCategory('f-assignments');">
+              ${db.assignments.map(a => `<option value="${a.id}" ${a.id === selectedId ? "selected" : ""}>${esc(a.classSec)} • ${esc(a.subject)} — ${esc(a.title)}</option>`).join("") || `<option value="">Create an assignment first</option>`}
+            </select>
+          </div>
+
+          ${selectedId ? `
+            <div style="display:flex; gap:8px; margin-bottom:14px; max-width:420px;">
+              <input id="quick-usn" placeholder="Add Student USN / Roll No. to Roster" />
+              <button class="btn btn-ghost btn-sm" onclick="addRosterStudent('${selectedId}')">+ Add</button>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th>USN / Roll No.</th>
+                  <th>Soft-Copy Upload</th>
+                  <th>Hard-Copy Submitted</th>
+                  <th>Date Marked</th>
+                  <th>Marks</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${getRosterList(selectedId, students).map(r => `
+                  <tr>
+                    <td><strong>${esc(r.usnOrRoll)}</strong></td>
+                    <td>${r.softCopyUrl ? `<a href="${esc(r.softCopyUrl)}" target="_blank" class="tag">View File ↗</a>` : `<span style="color:var(--text-muted);">Not uploaded</span>`}</td>
+                    <td>
+                      <button class="toggle-pill ${r.hardCopySubmitted ? "done" : "pending"}" onclick="toggleHardCopy('${selectedId}', '${esc(r.usnOrRoll)}')">
+                        ${r.hardCopySubmitted ? "✓ Hard-Copy Given" : "Mark Submitted"}
+                      </button>
+                    </td>
+                    <td>${esc(r.hardCopyDate || "—")}</td>
+                    <td style="max-width:95px;">
+                      <input type="number" value="${esc(r.marks ?? "")}" placeholder="Marks"
+                        onchange="saveAssignmentMark('${selectedId}', '${esc(r.usnOrRoll)}', this.value)" />
+                    </td>
+                  </tr>
+                `).join("") || `<tr><td colspan="5" style="color:var(--text-muted);">No students in roster yet. Add a USN/Roll No. above or have students register.</td></tr>`}
+              </tbody>
+            </table>
+          ` : `<p style="color:var(--text-muted);">Create an assignment above to open the student roster.</p>`}
+        </div>
+      `;
+    }
+
+    async function createAssignment() {
+      const val = k => document.getElementById(`as-${k}`).value.trim();
+      if (!val("sub") || !val("title")) return;
+      const ok = await save(sb.from("assignments").insert({ class_sec: val("class") || "General", subject: val("sub"),
+        title: val("title"), due_date: val("due") || "TBA", mode: val("mode") }));
+      if (!ok) return;
+      window._activeAssignId = db.assignments[db.assignments.length - 1].id;
+      openCategory("f-assignments");
+    }
+
+    function getRosterList(assignmentId, registeredStudents) {
+      const map = new Map();
+      registeredStudents.forEach(s => map.set(s.usnOrRoll, {
+        usnOrRoll: s.usnOrRoll, softCopyUrl: "", hardCopySubmitted: false, hardCopyDate: "", marks: ""
+      }));
+      db.submissions.filter(sub => sub.assignmentId === assignmentId).forEach(sub => {
+        map.set(sub.usnOrRoll, { ...map.get(sub.usnOrRoll), ...sub });
+      });
+      return Array.from(map.values());
+    }
+
+    // Upsert only the columns passed, so other fields are left as they are.
+    const saveSubmission = (assignmentId, usn, fields, view) => save(sb.from("submissions")
+      .upsert({ assignment_id: assignmentId, usn, ...fields }, { onConflict: "assignment_id,usn" }), view);
+
+    async function addRosterStudent(assignmentId) {
+      const usn = document.getElementById("quick-usn").value.trim().toUpperCase();
+      if (!usn) return;
+      await saveSubmission(assignmentId, usn, {}, "f-assignments");
+    }
+
+    async function toggleHardCopy(assignmentId, usn) {
+      const sub = db.submissions.find(s => s.assignmentId === assignmentId && s.usnOrRoll === usn);
+      const given = !sub?.hardCopySubmitted;
+      const today = new Date().toLocaleDateString("en-CA");
+      await saveSubmission(assignmentId, usn, { hard_copy: given, hard_copy_at: given ? today : null }, "f-assignments");
+    }
+
+    async function saveAssignmentMark(assignmentId, usn, marks) {
+      await saveSubmission(assignmentId, usn, { marks: marks === "" ? null : Number(marks) });
+    }
+
+    function renderFacultyMarks(el) {
+      el.innerHTML = `
+        <div class="section-head"><h2>Marks, Grades & Attendance Overview</h2><p>Record student attendance and CIE marks synced directly to the Student Portal.</p></div>
+        <div class="panel">
+          <h3>Enter / Update Student Marks & Attendance</h3>
+          <div class="grid-3">
+            <input id="mk-usn" placeholder="Student USN / Roll No." />
+            <input id="mk-sub" placeholder="Subject" />
+            <input id="mk-att" type="number" placeholder="Attendance %" />
+            <input id="mk-c1" type="number" placeholder="CIE-1 Marks" />
+            <input id="mk-c2" type="number" placeholder="CIE-2 Marks" />
+            <input id="mk-c3" type="number" placeholder="CIE-3 Marks" />
+          </div>
+          <button class="btn btn-primary" style="margin-top:12px;" onclick="saveStudentMarks()">Save Marks & Attendance</button>
+        </div>
+        <div class="panel">
+          <h3>Recorded Student Performance</h3>
+          <table>
+            <thead><tr><th>USN / Roll No.</th><th>Subject</th><th>Attendance</th><th>CIE-1</th><th>CIE-2</th><th>CIE-3</th><th>Total</th></tr></thead>
+            <tbody>
+              ${db.marksRecords.map(m => `
+                <tr>
+                  <td><strong>${esc(m.usnOrRoll)}</strong></td>
+                  <td>${esc(m.subject)}</td>
+                  <td>${esc(m.attendance)}%</td>
+                  <td>${esc(m.cie1)}</td>
+                  <td>${esc(m.cie2)}</td>
+                  <td>${esc(m.cie3)}</td>
+                  <td><strong>${Number(m.cie1||0)+Number(m.cie2||0)+Number(m.cie3||0)}</strong></td>
+                </tr>
+              `).join("") || `<tr><td colspan="7" style="color:var(--text-muted);">No student marks recorded yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function saveStudentMarks() {
+      const val = k => document.getElementById(`mk-${k}`).value.trim();
+      const usn = val("usn").toUpperCase(), subject = val("sub");
+      if (!usn || !subject) return;
+      await save(sb.from("marks_records").upsert({ usn, subject, attendance: Number(val("att")),
+        cie1: Number(val("c1")), cie2: Number(val("c2")), cie3: Number(val("c3")) },
+        { onConflict: "usn,subject" }), "f-marks");
+    }
+
+    function renderFacultySchedule(el) {
+      el.innerHTML = `
+        <div class="section-head"><h2>Faculty Schedule & Cabin Info</h2><p>Publish your cabin location and counseling/teaching hours to Campus Navigation.</p></div>
+        <div class="panel">
+          <div class="grid-3">
+            <input id="fs-cabin" placeholder="Cabin Number & Block" />
+            <input id="fs-sub" placeholder="Subjects Handled" />
+            <input id="fs-sched" placeholder="Counseling & Class Timings" />
+          </div>
+          <button class="btn btn-primary" style="margin-top:12px;" onclick="saveFacultyCabin()">Publish Cabin Info</button>
+        </div>
+      `;
+    }
+
+    async function saveFacultyCabin() {
+      const val = k => document.getElementById(`fs-${k}`).value.trim();
+      if (!val("cabin")) return;
+      const ok = await save(sb.from("faculty_schedules").upsert({ faculty_id: currentUser.id,
+        cabin: val("cabin"), subject: val("sub"), schedule: val("sched") }, { onConflict: "faculty_id" }));
+      if (ok) alert("Cabin & Schedule synced to Campus Navigation.");
+    }
+
+    // Restore an existing login on page load.
+    if (sb) sb.auth.getSession().then(({ data: { session } }) => { if (session) enterPortal(); });
+  </script>
+</body>
+</html>
