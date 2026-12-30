@@ -240,7 +240,10 @@
 
       <div class="field-group">
         <label class="field-label">Institutional Mail ID</label>
-        <input type="email" id="auth-email" placeholder="Type mail ID" />
+        <div style="display:flex; align-items:stretch;">
+          <input type="text" id="auth-email" placeholder="Your mail name" autocapitalize="none" autocomplete="username" spellcheck="false" style="border-radius:12px 0 0 12px; min-width:0;" />
+          <span style="display:flex; align-items:center; padding:0 12px; border:1px solid var(--border-subtle); border-left:none; border-radius:0 12px 12px 0; color:var(--text-muted); font-size:0.9rem;">@cmrit.ac.in</span>
+        </div>
       </div>
 
       <!-- Student-only fields (No USN in mail ID; 1st years can enter Roll Number) -->
@@ -369,6 +372,12 @@
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
 
+    // TEST LOGIN: no OTP. Works only when the page is opened on your own computer.
+    // Set to false and delete the test users before going live.
+    const TEST_MODE = true;
+    const TEST_PASSWORD = "campus-test-123";
+    const isTestLogin = TEST_MODE && ["localhost", "127.0.0.1", ""].includes(location.hostname);
+
     let authRole = "student";
     let currentUser = null;
     let db = emptyState();
@@ -433,6 +442,12 @@
     ========================================================================= */
     const isWebLink = u => /^https?:\/\//i.test(u);
 
+    // The domain is fixed; a pasted full address also works.
+    function authEmail() {
+      const name = document.getElementById("auth-email").value.trim().toLowerCase().replace(/@cmrit\.ac\.in$/, "");
+      return name && !name.includes("@") ? name + "@cmrit.ac.in" : "";
+    }
+
     function switchAuthRole(role) {
       authRole = role;
       document.getElementById("tab-student").classList.toggle("active", role === "student");
@@ -448,7 +463,7 @@
     }
 
     async function requestOtp() {
-      const email = document.getElementById("auth-email").value.trim().toLowerCase();
+      const email = authEmail();
       if (!email.endsWith("@cmrit.ac.in")) return showAuth("Please enter a valid @cmrit.ac.in mail ID.");
       if (!sb) return showAuth("Backend not configured: add your Supabase URL and key in the code.");
       const { error } = await sb.auth.signInWithOtp({ email });
@@ -458,7 +473,7 @@
     }
 
     async function completeLogin() {
-      const email = document.getElementById("auth-email").value.trim().toLowerCase();
+      const email = authEmail();
       const token = document.getElementById("auth-otp").value.trim();
       const usn = document.getElementById("auth-usn").value.trim().toUpperCase();
       const dept = document.getElementById("auth-dept").value;
@@ -467,8 +482,10 @@
       // A session may already exist (page refresh, or a retry after a bad USN).
       let { data: { session } } = await sb.auth.getSession();
       if (!session || (email && session.user.email !== email)) {
-        if (!email || !token) return showAuth("Enter your mail ID, press Send OTP, then type the code.");
-        const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+        if (!email || (!token && !isTestLogin)) return showAuth("Enter your mail ID, press Send OTP, then type the code.");
+        const { error } = token
+          ? await sb.auth.verifyOtp({ email, token, type: "email" })
+          : await sb.auth.signInWithPassword({ email, password: TEST_PASSWORD });
         if (error) return showAuth(error.message);
       }
       await enterPortal(usn, dept, authRole);
